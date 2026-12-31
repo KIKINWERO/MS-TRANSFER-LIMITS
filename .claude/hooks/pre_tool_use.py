@@ -7,7 +7,7 @@ import sys
 from gate import GateError, ROOT, require_installed, require_review
 
 GH_PUSH = re.compile(r"\bgh\b[^\n;&|]*\brepo\s+create\b[^\n;&|]*--push\b", re.IGNORECASE)
-BYPASS = re.compile(r"--no-verify\b|core\.hooksPath|\bGIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)", re.IGNORECASE)
+BYPASS = re.compile(r"--no-v(?:e(?:r(?:i(?:f(?:y)?)?)?)?)?\b|core\.hooksPath|\bGIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)", re.IGNORECASE)
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
                           "--config-env", "--super-prefix"}
 

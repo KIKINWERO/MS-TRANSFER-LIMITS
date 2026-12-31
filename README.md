@@ -186,13 +186,13 @@ la revisión de vulnerabilidades se limita al análisis del código y la configu
 
 El código se desarrolló con **ChatGPT (asistente de ingeniería de software/Codex)**,
 organizando el trabajo de forma incremental. El harness entregado está diseñado para
-**Claude Code**, tal y como requiere el caso. No se afirma que Claude Code haya ejecutado
-la implementación ni que haya emitido ya su dictamen independiente.
+**Claude Code**, tal y como requiere el caso. La implementación se hizo con ChatGPT/Codex;
+la revisión independiente se realiza con el subagente de Claude Code.
 
 | Archivo | Responsabilidad |
 |---|---|
 | `CLAUDE.md` | Instrucciones permanentes, estándares y flujo |
-| `.claude/settings.json` | Configuración de hooks PreToolUse, SubagentStart y SubagentStop |
+| `.claude/settings.json` | Configuración de hooks PreToolUse, PostToolUse, SubagentStart y SubagentStop |
 | `.claude/skills/implement-api/SKILL.md` | Desarrollo de API y lógica monetaria |
 | `.claude/skills/quality-gate/SKILL.md` | Plan de pruebas, formato, revisión y publicación |
 | `.claude/agents/quality-security-reviewer.md` | Subagente independiente: calidad y vulnerabilidades de código |
@@ -218,8 +218,10 @@ Dentro de Claude Code, permite los hooks del proyecto de confianza y solicita:
 > Revisa calidad, concurrencia, vulnerabilidades en código propio, OpenAPI y configuración.
 > Devuelve REVIEW: PASS o REVIEW: FAIL en la primera línea según los hallazgos.
 
-`SubagentStart` registra el HEAD limpio; `SubagentStop` genera un recibo local en Git solo
-si el subagente concluye con PASS y el HEAD permanece intacto. Si hay FAIL, corrige, ejecuta
+`SubagentStart` registra el HEAD limpio. En versiones recientes de Claude Code con modo
+automático, `PostToolUse` captura el dictamen real de `SubagentHandback`; en modo estándar se
+lee la respuesta final. `SubagentStop` genera un recibo local en Git solo si el subagente
+concluye con PASS y el HEAD permanece intacto. Si hay FAIL, corrige, ejecuta
 la puerta, confirma otro commit y repite la revisión. No copies ni fabriques el recibo.
 El archivo no se publica; una modificación o commit nuevo invalida el dictamen.
 

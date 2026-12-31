@@ -36,6 +36,49 @@ class HookTests(unittest.TestCase):
         process(self.root, self.event("SubagentStart"))
         process(self.root, self.event("SubagentStop", f"REVIEW: {verdict}\nFixture"))
 
+    def handback(self, message, **overrides):
+        event = self.event("PostToolUse")
+        event.update(tool_name="SubagentHandback", tool_input={"message": message})
+        event.update(overrides)
+        process(self.root, event)
+
+    def test_handback_pass_waits_for_stop(self):
+        process(self.root, self.event("SubagentStart"))
+        self.handback("REVIEW: PASS\nActual report")
+        with self.assertRaises(GateError):
+            require_review(self.root)
+        process(self.root, self.event("SubagentStop", "Report delivered."))
+        self.assertEqual(self.head, require_review(self.root))
+
+    def test_handback_failure_cannot_be_overridden_by_closing_pass(self):
+        process(self.root, self.event("SubagentStart"))
+        self.handback("REVIEW: FAIL\nFinding")
+        process(self.root, self.event("SubagentStop", "REVIEW: PASS"))
+        with self.assertRaises(GateError):
+            require_review(self.root)
+
+    def test_handback_from_other_agent_does_not_approve(self):
+        process(self.root, self.event("SubagentStart"))
+        self.handback("REVIEW: PASS", agent_type="Explore")
+        process(self.root, self.event("SubagentStop", "Report delivered."))
+        with self.assertRaises(GateError):
+            require_review(self.root)
+
+    def test_handback_without_start_is_rejected(self):
+        with self.assertRaises(OSError):
+            self.handback("REVIEW: PASS")
+        with self.assertRaises(GateError):
+            require_review(self.root)
+
+    def test_handback_cannot_approve_changed_head(self):
+        process(self.root, self.event("SubagentStart"))
+        self.handback("REVIEW: PASS")
+        self.git("commit", "--allow-empty", "-m", "another commit")
+        with self.assertRaises(GateError):
+            process(self.root, self.event("SubagentStop", "Report delivered."))
+        with self.assertRaises(GateError):
+            require_review(self.root)
+
     def test_missing_review_blocks(self):
         with self.assertRaises(GateError):
             require_review(self.root)
@@ -80,7 +123,7 @@ class HookTests(unittest.TestCase):
 
     def test_bypass_is_rejected(self):
         self.review("PASS")
-        for command in ["git push --no-verify", "git -c core.hooksPath=/dev/null push",
+        for command in ["git push --no-verify", "git push --no-verif", "git -c core.hooksPath=/dev/null push",
                         "gh repo create x --private --push"]:
             with self.subTest(command=command), self.assertRaises(GateError):
                 check_command(self.root, command)

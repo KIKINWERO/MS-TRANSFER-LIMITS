@@ -57,3 +57,21 @@ la garantía de diseño viene del bloqueo de fila en PostgreSQL y la transacció
   real en una sesión Claude Code autenticada, sobre el commit final, antes de publicar.
 - No se ha publicado en GitHub desde este entorno, que carece de una sesión autenticada.
   Sigue el flujo de publicación del README. No se distribuye un recibo de revisión inventado.
+
+## Comprobación adicional en macOS ARM64 (30–31/12/2026)
+
+En el equipo de Enrique se construyó la imagen y se iniciaron los tres servicios con
+Docker Compose. PostgreSQL quedó healthy; el microservicio devolvió HTTP 200 UP.
+Se verificaron PUT, GET y POST del canal WEB, un rechazo 422 con Problem Details y
+dos POST simultáneos de 600 sobre un límite diario de 1,000 (un HTTP 200 y un HTTP 422,
+consumo final 600 y restante 400). Jaeger mostró las trazas HTTP.
+La puerta local reportó 21 pruebas Java, 10 pruebas Python, BUILD SUCCESS y 98.63%
+de cobertura antes de actualizar los hooks.
+
+Claude Code 2.1.352 (Sonnet 5.5) revisó el primer commit local
+`ef3fc51601a790ba712f58249197c1744285e6c9` y comunicó PASS, con cinco observaciones LOW.
+No se generó el recibo automático en esa sesión. Se amplió el manejo de eventos para
+capturar el dictamen de SubagentHandback sin aprobar hasta SubagentStop, y se cubrió
+también la variante abreviada del bypass observado. La aprobación de aquel commit
+no se reutiliza para la versión corregida: se requiere un nuevo dictamen real y el
+recibo correspondiente al nuevo HEAD. La publicación permanece pendiente hasta entonces.
