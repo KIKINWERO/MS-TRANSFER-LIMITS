@@ -1,0 +1,28 @@
+name: Quality gate
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - name: Unit tests, coverage, formatting and hook tests
+        run: bash scripts/quality-gate.sh
+      - name: Publish build and verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ms-transfer-limits-build
+          path: |
+            target/ms-transfer-limits-1.0.0.jar
+            target/site/jacoco/
+            target/surefire-reports/
+          if-no-files-found: warn

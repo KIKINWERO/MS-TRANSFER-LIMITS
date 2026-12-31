@@ -1,0 +1,41 @@
+name: ms-transfer-limits
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: transfer_limits
+      POSTGRES_USER: limits
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-limits_dev_only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U limits -d transfer_limits"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  jaeger:
+    image: jaegertracing/jaeger:2.10.0
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+  app:
+    build: .
+    image: ms-transfer-limits:1.0.0
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/transfer_limits
+      DB_USER: limits
+      DB_PASSWORD: ${DB_PASSWORD:-limits_dev_only}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+      LIMITS_TIME_ZONE: ${LIMITS_TIME_ZONE:-America/Mexico_City}
+      TRACING_SAMPLING: ${TRACING_SAMPLING:-1.0}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+volumes:
+  pgdata:

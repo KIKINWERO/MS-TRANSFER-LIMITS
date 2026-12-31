@@ -1,0 +1,283 @@
+openapi: 3.0.3
+info:
+  title: MS-TRANSFER-LIMITS
+  version: 1.0.0
+  description: Manages daily and per-transfer limits by account and channel.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/accounts/{accountId}/limits:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      operationId: getLimits
+      summary: Consult limits and consumption for the current business day
+      responses:
+        '200':
+          description: Configured limits by channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountLimits'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/accounts/{accountId}/limits/{channelId}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - name: channelId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Channel'
+    put:
+      summary: Create or update a channel's limits
+      operationId: updateLimits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLimits'
+            example:
+              dailyLimit: 1000.00
+              operationLimit: 700.00
+      responses:
+        '200':
+          description: Current limits and consumption
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelLimit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: New daily limit is below today's consumed amount
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/accounts/{accountId}/transfer-validations:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      operationId: validateTransfer
+      summary: Approve and atomically consume available daily limit, or reject
+      description: Each successful POST increases consumption once. This operation is not idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+            example:
+              channel: WEB
+              amount: 600.00
+      responses:
+        '200':
+          description: Approved and consumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+              example:
+                approved: true
+                accountId: A-100
+                channel: WEB
+                date: '2026-12-30'
+                amount: 600.00
+                consumed: 600.00
+                remaining: 400.00
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Transfer exceeds the operation or remaining daily limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: urn:ms-transfer-limits:daily-limit-exceeded
+                title: Daily limit exceeded
+                status: 422
+                detail: Amount 600.00 exceeds the remaining daily limit of 400.00.
+                instance: /api/v1/accounts/A-100/transfer-validations
+                code: DAILY_LIMIT_EXCEEDED
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /actuator/health:
+    get:
+      operationId: health
+      summary: Spring Boot Actuator health (including the database)
+      responses:
+        '200':
+          description: Service up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Service down or out of service (standard Actuator format)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
+      example: A-100
+  schemas:
+    Channel:
+      type: string
+      enum: [MOBILE, WEB, BRANCH]
+    Money:
+      type: number
+      minimum: 0.01
+      maximum: 99999999999999999.99
+      multipleOf: 0.01
+    NonNegativeMoney:
+      type: number
+      minimum: 0
+      maximum: 99999999999999999.99
+      multipleOf: 0.01
+    UpdateLimits:
+      type: object
+      required: [dailyLimit, operationLimit]
+      description: Per-operation limit must not exceed the daily limit.
+      properties:
+        dailyLimit:
+          $ref: '#/components/schemas/Money'
+        operationLimit:
+          $ref: '#/components/schemas/Money'
+    TransferRequest:
+      type: object
+      required: [channel, amount]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        amount:
+          $ref: '#/components/schemas/Money'
+    ChannelLimit:
+      type: object
+      required: [channel, dailyLimit, operationLimit, consumed, remaining]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        dailyLimit:
+          $ref: '#/components/schemas/Money'
+        operationLimit:
+          $ref: '#/components/schemas/Money'
+        consumed:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        remaining:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    AccountLimits:
+      type: object
+      required: [accountId, date, limits]
+      properties:
+        accountId:
+          type: string
+        date:
+          type: string
+          format: date
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelLimit'
+    TransferResponse:
+      type: object
+      required: [approved, accountId, channel, date, amount, consumed, remaining]
+      properties:
+        approved:
+          type: boolean
+          enum: [true]
+        accountId:
+          type: string
+        channel:
+          $ref: '#/components/schemas/Channel'
+        date:
+          type: string
+          format: date
+        amount:
+          $ref: '#/components/schemas/Money'
+        consumed:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        remaining:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    Problem:
+      description: RFC 9457 Problem Details with a stable business code
+      type: object
+      required: [type, title, status, detail, code]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+      additionalProperties: true
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: UP
+  responses:
+    BadRequest:
+      description: Invalid JSON, identifier, channel, amount or inconsistent limits
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No account or requested channel limits configured
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: Persistence unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Internal:
+      description: Unexpected failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

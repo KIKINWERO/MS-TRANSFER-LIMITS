@@ -1,0 +1,12 @@
+.git
+.github
+.githooks
+.claude
+target
+.env
+.env.*
+docs
+scripts
+README.md
+CLAUDE.md
+__pycache__

@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: MS-TRANSFER-LIMITS
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transfer_limits}
+    username: ${DB_USER:limits}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-timeout: 5000
+  sql:
+    init:
+      mode: always
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+limits:
+  time-zone: ${LIMITS_TIME_ZONE:America/Mexico_City}
